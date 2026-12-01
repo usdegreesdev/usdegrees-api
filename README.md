@@ -144,7 +144,7 @@ It takes a minute or two. The API is down for a few seconds while it restarts. T
 **Step 4: Read the last lines of the output.**
 
 - It printed the live commit and exited normally: the deploy worked. Go to Step 5.
-- It shows an **error**, or the health check failed: copy the full output and send it to your lead **immediately**. The site may not be able to load data.
+
 
 **Step 5: Check that it works.**
 
