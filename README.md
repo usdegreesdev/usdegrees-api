@@ -18,6 +18,64 @@ npm run build    # Compile TypeScript to dist/
 npm start        # Run compiled output (production)
 ```
 
+## Local Database (Docker)
+
+On your computer the API uses its **own copy** of the production database, running in Docker. Nothing you do locally can change the live site.
+
+| What | Value |
+|------|-------|
+| Where it runs | Docker container `usdegrees-db`, on `127.0.0.1:5433` |
+| Database / user / password | `us_degrees` / `usdegrees` / `usdegrees_local` (local only, not a secret) |
+| Where the data comes from | Last night's production backup on the server (`/root/db-backups/`) |
+| Downloaded backup file | `.local-db/latest.dump` (git-ignored, never commit it) |
+
+### First-time setup
+
+**Step 1: Install and start Docker Desktop.** Wait until it says "Engine running".
+
+**Step 2: Copy the example settings** (skip if you already have a `.env`):
+
+```bash
+cp .env.example .env
+```
+
+Then fill in the other values (JWT, Firebase, SMTP, ...) from your lead. The database lines are already correct for local use.
+
+**Step 3: Download and load the data.**
+
+```bash
+npm run db:refresh
+```
+
+- It asks for the **server password** (up to twice: once to find the backup, once to download it). If you don't have server access, ask your lead for a `.dump` file and run `npm run db:refresh -- path/to/file.dump` instead.
+- It takes 1–2 minutes. At the end it prints the number of tables and schools. If you see ✔ **Local database ready**, it worked.
+
+**Step 4: Start the API.**
+
+```bash
+npm run dev
+```
+
+### Everyday commands
+
+```bash
+npm run db:up        # start the local database (after a reboot)
+npm run db:down      # stop it (your data is kept)
+npm run db:refresh   # throw away the local copy and load a fresh one from last night's backup
+npm run db:psql      # open a SQL prompt on the local database
+```
+
+### Good to know
+
+- **Broke your local data?** Run `npm run db:refresh`. You get a clean copy again.
+- **Want newer data?** The server makes a new backup every night at 02:30 UTC. `db:refresh` always takes the newest one.
+- The local copy contains real user details (emails, profiles). Don't share the `.dump` file or screenshots of user tables.
+- **Never** put the production database password in your local `.env`.
+- `Docker is not running` error: start Docker Desktop and try again.
+- Port 5433 already in use: something else is running there. Stop it, or ask your lead.
+
+---
+
 ## Deploying to Production
 
 The API runs on our own server, behind https://launch.usdegrees.com. Pushing code to GitHub does **not** update the live API by itself. You have to run the deploy script on the server.

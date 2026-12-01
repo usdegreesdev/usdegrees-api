@@ -1,0 +1,28 @@
+# Local development database: a private copy of production, never production itself.
+# Start:   npm run db:up
+# Load:    npm run db:refresh      (downloads last night's production backup and loads it)
+# Stop:    npm run db:down         (data is kept in the usdegrees-db-data volume)
+#
+# Same PostgreSQL major version as production (17). Host port 5433 so it never
+# clashes with a Postgres already installed on 5432.
+services:
+  db:
+    image: postgres:17
+    container_name: usdegrees-db
+    restart: unless-stopped
+    environment:
+      # Local-only superuser. Not a secret: this database only listens on your machine.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - usdegrees-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  usdegrees-db-data:

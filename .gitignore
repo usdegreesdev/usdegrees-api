@@ -107,3 +107,7 @@ storage/
 # ------------------------------
 .AppleDouble
 .LSOverride
+# ------------------------------
+# Local database backups (copies of production data, never commit)
+# ------------------------------
+.local-db/

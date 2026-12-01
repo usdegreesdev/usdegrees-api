@@ -11,7 +11,11 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "migrate:firebase": "ts-node scripts/migrate-bcrypt-to-firebase.ts",
-    "refresh:athletic-benchmarks": "ts-node scripts/refreshAthleticDivisionBenchmarks.ts"
+    "refresh:athletic-benchmarks": "ts-node scripts/refreshAthleticDivisionBenchmarks.ts",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose stop db",
+    "db:refresh": "node scripts/db-local-refresh.mjs",
+    "db:psql": "docker exec -it usdegrees-db psql -U usdegrees -d us_degrees"
   },
   "repository": {
     "type": "git",
