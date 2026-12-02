@@ -63,6 +63,19 @@ export const catalogRateLimit = rateLimit({
   handler: (req, res) => sendError(req, res, 429, "RATE_LIMITED"),
 });
 
+/**
+ * Signed report download (opened from email, no session): IP-keyed. Each hit
+ * streams a PDF out of Postgres, so cap it well above any human click rate.
+ */
+export const reportDownloadRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: (_req) => envInt("REPORT_DOWNLOAD_RATE_LIMIT_PER_15MIN", 30),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `ip:${ipKey(req)}`,
+  handler: (req, res) => sendError(req, res, 429, "RATE_LIMITED"),
+});
+
 /** Sitemap feed: public, IP-keyed, cheap but a full-table read. */
 export const sitemapRateLimit = rateLimit({
   windowMs: 60 * 1000,

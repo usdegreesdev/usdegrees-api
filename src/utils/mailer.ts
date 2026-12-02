@@ -26,49 +26,19 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
-export interface ReportEmailParams {
+export interface OutgoingEmail {
   to: string;
-  reportId: string;
-  createdAt: string;
-  collegeNames: string[];
-  downloadUrl: string;
+  subject: string;
+  html: string;
+  text: string;
 }
 
-export async function sendReportDownloadEmail(params: ReportEmailParams): Promise<void> {
-  const { to, reportId, createdAt, collegeNames, downloadUrl } = params;
-  const reportName = `report-${reportId}.pdf`;
-  const createdDate = new Date(createdAt).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-  const collegeListHtml = collegeNames.map((name) => `<li>${name}</li>`).join("");
-  const collegeListText = collegeNames.join(", ");
-
-  const html = `
-    <p>Your college comparison report is ready.</p>
-    <p>
-      <strong>Report:</strong> ${reportName}<br/>
-      <strong>Created:</strong> ${createdDate}<br/>
-      <strong>Colleges compared:</strong>
-    </p>
-    <ul>${collegeListHtml}</ul>
-    <p><a href="${downloadUrl}">Download your report</a></p>
-    <p>This link expires shortly, so download it soon.</p>
-  `;
-
-  const text =
-    `Your college comparison report is ready.\n\n` +
-    `Report: ${reportName}\n` +
-    `Created: ${createdDate}\n` +
-    `Colleges compared: ${collegeListText}\n\n` +
-    `Download your report: ${downloadUrl}\n\n` +
-    `This link expires shortly, so download it soon.`;
-
+/** Sends one email with an HTML body and a plain-text alternative. */
+export async function sendEmail({ to, subject, html, text }: OutgoingEmail): Promise<void> {
   await getTransporter().sendMail({
     from: process.env.SMTP_FROM || process.env.SMTP_USER,
     to,
-    subject: `Your report is ready: ${reportName}`,
+    subject,
     text,
     html,
   });

@@ -1,6 +1,7 @@
 import * as crypto from "crypto";
 import { PoolClient } from "pg";
 import pool from "../../db/client";
+import { countPdfPages } from "../utils/pdfMeta";
 
 export interface ReportCollege {
   unitid: number;
@@ -92,6 +93,9 @@ export async function attachReportPdfAndColleges(params: {
     throw new Error("Cannot persist a report with zero colleges");
   }
 
+  // Counted before the transaction so the PDF parse never holds a connection.
+  const pageCount = await countPdfPages(pdfData);
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -100,10 +104,10 @@ export async function attachReportPdfAndColleges(params: {
     // the sole source of truth for downloads. It only still exists on
     // pre-migration legacy rows.
     const updateResult = await client.query<{ id: number }>(
-      `UPDATE usdreports SET pdf_data = $1, pdf_size = $2, mime_type = $3
+      `UPDATE usdreports SET pdf_data = $1, pdf_size = $2, mime_type = $3, page_count = $5
         WHERE report_reference_id = $4
         RETURNING id`,
-      [pdfData, pdfData.length, "application/pdf", reportReferenceId],
+      [pdfData, pdfData.length, "application/pdf", reportReferenceId, pageCount],
     );
     if (updateResult.rows.length === 0) {
       throw new Error(`No pending report found for reference id ${reportReferenceId}`);
@@ -230,21 +234,26 @@ export interface ReportPdfSource {
 }
 
 /**
- * Looks up the PDF source for a report by reference id only — used by the
- * signed download route, which authorizes via token possession (minted only
- * after an ownership check) rather than re-checking user_id on every request.
+ * Looks up the PDF source for a report — used by the signed download route.
+ * The token names both the report and its owner, and the row must match BOTH
+ * (same ownership rule as the authenticated endpoints), so a valid token can
+ * never fetch another user's report.
  * Returns both pdf_data and the legacy pdf_storage_path so the caller can
  * prefer the DB column and fall back to disk only for rows predating the
  * migration.
  */
-export async function getReportPdfSourceByReferenceId(reportReferenceId: string): Promise<ReportPdfSource | null> {
+export async function getReportPdfSourceForOwner(
+  reportReferenceId: string,
+  userId: number,
+): Promise<ReportPdfSource | null> {
   const result = await pool.query<{
     pdf_data: Buffer | null;
     mime_type: string | null;
     pdf_storage_path: string | null;
   }>(
-    "SELECT pdf_data, mime_type, pdf_storage_path FROM usdreports WHERE report_reference_id = $1 LIMIT 1",
-    [reportReferenceId],
+    `SELECT pdf_data, mime_type, pdf_storage_path FROM usdreports
+      WHERE report_reference_id = $1 AND user_id = $2 LIMIT 1`,
+    [reportReferenceId, userId],
   );
   if (result.rows.length === 0) return null;
   const row = result.rows[0];

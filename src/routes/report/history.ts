@@ -6,9 +6,12 @@ import {
 import {
   signReportDownloadToken,
 } from "../../utils/reportDownloadToken";
+import { reportDownloadUrl } from "../../utils/reportLinks";
+import { buildReportEmailData } from "../../report/email/reportEmailData";
+import { renderReportReadyEmail } from "../../report/email/reportReadyEmail";
 import { verifyToken } from "../../middleware/auth";
 import { AuthRequest } from "../../types/user";
-import { sendReportDownloadEmail } from "../../utils/mailer";
+import { sendEmail } from "../../utils/mailer";
 import { sendInternalError } from "../../utils/apiError";
 import {
   ApiError,
@@ -94,9 +97,8 @@ router.get(
         return res.status(404).json({ error: "Report not found." });
       }
 
-      const { token, expiresAt } = signReportDownloadToken(report.reportId);
-      const publicAppUrl = process.env.PUBLIC_APP_URL || "http://localhost:8000";
-      const downloadUrl = `${publicAppUrl}/report/${report.reportId}/download?token=${token}`;
+      const { token, expiresAt } = signReportDownloadToken(report.reportId, userId);
+      const downloadUrl = reportDownloadUrl(report.reportId, token);
 
       return res.status(200).json({
         reportId: report.reportId,
@@ -128,11 +130,11 @@ router.post(
         return res.status(404).json({ error: "User not found." });
       }
 
-      const report = await getReportForUser(
-        userId,
+      const data = await buildReportEmailData(
         toParamString(req.params.reportId),
+        userId,
       );
-      if (!report) {
+      if (!data) {
         return res.status(404).json({ error: "Report not found." });
       }
 
@@ -141,17 +143,7 @@ router.post(
         return res.status(404).json({ error: "User not found." });
       }
 
-      const { token } = signReportDownloadToken(report.reportId);
-      const publicAppUrl = process.env.PUBLIC_APP_URL || "http://localhost:8000";
-      const downloadUrl = `${publicAppUrl}/report/${report.reportId}/download?token=${token}`;
-
-      await sendReportDownloadEmail({
-        to: email,
-        reportId: report.reportId,
-        createdAt: report.createdAt,
-        collegeNames: report.colleges.map((college) => college.name),
-        downloadUrl,
-      });
+      await sendEmail({ to: email, ...renderReportReadyEmail(data) });
 
       return res.status(200).json({});
     } catch (error) {
