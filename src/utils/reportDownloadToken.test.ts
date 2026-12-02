@@ -50,3 +50,15 @@ test("email TTL from env, default 72h", () => {
   if (prev === undefined) delete process.env.REPORT_DOWNLOAD_TOKEN_TTL_HOURS;
   else process.env.REPORT_DOWNLOAD_TOKEN_TTL_HOURS = prev;
 });
+
+test("BIGINT ids arrive as strings from pg: signed and verified as numbers", () => {
+  const { token } = tok.signReportDownloadToken("ABC123", "4000" as unknown as number, 60);
+  assert.deepEqual(tok.verifyReportDownloadToken(token), { reportId: "ABC123", userId: 4000 });
+  // A link already emailed with uid as a string still works.
+  const legacy = jwt.sign({ reportRef: "ABC123", uid: "4000", type: "report_download" }, process.env.REPORT_DOWNLOAD_TOKEN_SECRET!, {
+    algorithm: "HS256",
+    expiresIn: 60,
+  });
+  assert.deepEqual(tok.verifyReportDownloadToken(legacy), { reportId: "ABC123", userId: 4000 });
+  assert.throws(() => tok.signReportDownloadToken("ABC123", "abc" as unknown as number, 60));
+});

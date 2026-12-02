@@ -20,6 +20,16 @@ export interface ReportDownloadClaims {
   userId: number;
 }
 
+/**
+ * usdusers.id is BIGINT, which node-postgres returns as a string ("4000")
+ * even though our types say number. Normalise to a safe integer so the token
+ * always carries a number, whichever form the caller holds.
+ */
+function toUserId(value: unknown): number | null {
+  const n = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  return typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
 export function emailDownloadTtlSeconds(): number {
   const hours = Number.parseFloat(process.env.REPORT_DOWNLOAD_TOKEN_TTL_HOURS ?? "");
   const h = Number.isFinite(hours) && hours > 0 ? hours : DEFAULT_EMAIL_TTL_HOURS;
@@ -36,9 +46,11 @@ export function signReportDownloadToken(
   userId: number,
   ttlSeconds: number = DASHBOARD_EXPIRES_IN_SECONDS,
 ): { token: string; expiresAt: Date } {
+  const uid = toUserId(userId);
+  if (uid === null) throw new Error("signReportDownloadToken: invalid userId");
   const payload: ReportDownloadTokenPayload = {
     reportRef: reportReferenceId,
-    uid: userId,
+    uid,
     type: TOKEN_TYPE,
   };
   const options: SignOptions = { algorithm: "HS256", expiresIn: ttlSeconds };
@@ -54,8 +66,11 @@ export function verifyReportDownloadToken(token: string): ReportDownloadClaims |
     if (payload.type !== TOKEN_TYPE) return null;
     if (typeof payload.reportRef !== "string" || !payload.reportRef) return null;
     // Tokens minted before owner binding have no uid: treat as invalid.
-    if (typeof payload.uid !== "number" || !Number.isInteger(payload.uid)) return null;
-    return { reportId: payload.reportRef, userId: payload.uid };
+    // A numeric string is accepted so links already emailed (signed with the
+    // BIGINT-as-string id) keep working.
+    const userId = toUserId(payload.uid);
+    if (userId === null) return null;
+    return { reportId: payload.reportRef, userId };
   } catch {
     return null;
   }
