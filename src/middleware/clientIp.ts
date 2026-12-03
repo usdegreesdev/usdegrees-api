@@ -45,7 +45,7 @@ export function resolveClientIp(req: Request): string {
 
 export function clientIp(req: Request, _res: Response, next: NextFunction): void {
   req.clientIp = resolveClientIp(req);
-  // Temporary: set DEBUG_CLIENT_IP=1 to confirm TRUST_PROXY_HOPS on Render.
+  // Set DEBUG_CLIENT_IP=1 to confirm TRUST_PROXY_HOPS in production.
   if (process.env.DEBUG_CLIENT_IP === "1") {
     console.log(
       `[client-ip] req.ip=${req.ip} xff=${req.header("x-forwarded-for") ?? "(none)"} ` +
